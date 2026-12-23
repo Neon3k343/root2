@@ -97,6 +97,52 @@ private struct HardwareShutter: ViewModifier {
     }
 }
 
+enum PhotoQuality {
+    case lossless
+    case high
+    case mid
+    case low
+
+    var value: Double {
+        switch self {
+        case .lossless: return 1.0
+        case .high: return 0.85
+        case .mid: return 0.7
+        case .low: return 0.5
+        }
+    }
+
+    var next: PhotoQuality {
+        switch self {
+        case .lossless: return .high
+        case .high: return .mid
+        case .mid: return .low
+        case .low: return .lossless
+        }
+    }
+}
+
+enum PhotoResolution {
+    case max
+    case mid
+    case min
+
+    var megapixel: Int {
+        switch self {
+        case .max: return 48
+        case .mid: return 24
+        case .min: return 12
+        }
+    }
+
+    var next: PhotoResolution {
+        switch self {
+        case .max: return .mid
+        case .mid: return .min
+        case .min: return .max
+        }
+    }
+}
 
 // MARK: .styles
 

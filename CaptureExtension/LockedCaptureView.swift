@@ -220,8 +220,8 @@ final class LockedCaptureController: NSObject, AVCapturePhotoCaptureDelegate {
             continuation.resume(throwing: error)
             return
         }
-        // Flatten to DNG: strip the embedded thumbnail and keep lossless
-        // compression at the sensor's max bit depth.
+        // Flatten to DNG: keep the system's small embedded preview and
+        // lossless compression at max bit depth.
         let customizer = BarebonesRAWCustomizer()
         guard let data = photo.fileDataRepresentation(with: customizer) else {
             continuation.resume(throwing: CaptureError.noProRAW)
@@ -231,18 +231,12 @@ final class LockedCaptureController: NSObject, AVCapturePhotoCaptureDelegate {
     }
 }
 
-/// Strips optional extras when flattening a capture to DNG while leaving
-/// calibration/color metadata intact so decoders can read the RAW image.
+/// Keeps the flattened DNG lean: the system's small embedded JPEG preview is
+/// preserved (not implemented = kept, so Photos renders the grid without
+/// demosaicing the full image), while compression stays lossless at the
+/// sensor's max bit depth.
 /// Non-isolated: the capture delegate calls it on a background queue.
 private nonisolated final class BarebonesRAWCustomizer: NSObject, AVCapturePhotoFileDataRepresentationCustomizer {
-
-    func replacementEmbeddedThumbnailPixelBuffer(
-        withPhotoFormat replacementEmbeddedThumbnailPhotoFormatOut: AutoreleasingUnsafeMutablePointer<NSDictionary?>,
-        for photo: AVCapturePhoto
-    ) -> Unmanaged<CVPixelBuffer>? {
-        replacementEmbeddedThumbnailPhotoFormatOut.pointee = nil
-        return nil
-    }
 
     func replacementAppleProRAWCompressionSettings(
         for photo: AVCapturePhoto,

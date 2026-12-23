@@ -41,10 +41,16 @@ final class CameraManager: NSObject, ObservableObject {
     /// animation. Keeping this published prevents a failed save from leaving
     /// the shutter visually disabled.
     @Published private(set) var isProcessing = false
+    /// The DNG compression quality for captures — lossless by default.
+    @Published var photoQuality = PhotoQuality.lossless
 
     private let photoOutput = AVCapturePhotoOutput()
     /// Cached inputs so switching lenses doesn't pay device-input setup cost.
     private var lensInputs: [ObjectIdentifier: AVCaptureDeviceInput] = [:]
+    /// The customizer for the in-flight capture. The delegate callback runs on
+    /// a background queue, so it is built on the main actor when the shutter
+    /// fires and consumed there.
+    nonisolated(unsafe) private var pendingRAWCustomizer: BarebonesRAWCustomizer?
 
     // MARK: - Camera permission
 
@@ -376,10 +382,12 @@ final class CameraManager: NSObject, ObservableObject {
         if let dimensions = requested {
             settings.maxPhotoDimensions = dimensions
         }
+        pendingRAWCustomizer = BarebonesRAWCustomizer(quality: photoQuality)
         print("[root2] capture: lens=\(option.focalLength)mm virtual=\(option.isVirtual) "
             + "requested=\(requested.map { "\(Int($0.width))x\(Int($0.height))" } ?? "nil") "
             + "outputMax=\(photoOutput.maxPhotoDimensions.width)x\(photoOutput.maxPhotoDimensions.height) "
-            + "rawType=\(rawType)")
+            + "rawType=\(rawType) "
+              + "photoQuality=\(photoQuality.value)")
         photoOutput.capturePhoto(with: settings, delegate: self)
     }
 
@@ -435,9 +443,10 @@ extension CameraManager: AVCapturePhotoCaptureDelegate {
         let resolved = photo.resolvedSettings
         print("[root2] resolved: photo=\(resolved.photoDimensions.width)x\(resolved.photoDimensions.height) "
             + "raw=\(resolved.rawPhotoDimensions.width)x\(resolved.rawPhotoDimensions.height)")
-        // A ProRAW capture flattens to DNG data. Strip the embedded thumbnail
-        // and keep lossless compression at the sensor's max bit depth.
-        let customizer = BarebonesRAWCustomizer()
+        // A ProRAW capture flattens to DNG data. Keep the system's small
+        // embedded preview; compression follows the chosen quality.
+        let customizer = pendingRAWCustomizer ?? BarebonesRAWCustomizer(quality: .lossless)
+        pendingRAWCustomizer = nil
         guard error == nil, let data = photo.fileDataRepresentation(with: customizer) else {
             Task { @MainActor in
                 self.isProcessing = false
@@ -451,17 +460,19 @@ extension CameraManager: AVCapturePhotoCaptureDelegate {
     }
 }
 
-/// Strips optional extras when flattening a capture to DNG while leaving
-/// calibration/color metadata intact so decoders can read the RAW image.
+/// Keeps the flattened DNG lean: the system's small embedded JPEG preview is
+/// preserved (not implemented = kept, so Photos renders the grid without
+/// demosaicing the full image), while the RAW data is compressed at the chosen
+/// quality and the sensor's max bit depth.
 /// Non-isolated: the capture delegate calls it on a background queue.
 private nonisolated final class BarebonesRAWCustomizer: NSObject, AVCapturePhotoFileDataRepresentationCustomizer {
 
-    func replacementEmbeddedThumbnailPixelBuffer(
-        withPhotoFormat replacementEmbeddedThumbnailPhotoFormatOut: AutoreleasingUnsafeMutablePointer<NSDictionary?>,
-        for photo: AVCapturePhoto
-    ) -> Unmanaged<CVPixelBuffer>? {
-        replacementEmbeddedThumbnailPhotoFormatOut.pointee = nil
-        return nil
+    /// 1.0 is lossless; lower values trade fidelity for file size.
+    private let qualityValue: Double
+
+    init(quality: PhotoQuality) {
+        self.qualityValue = quality.value ?? 1.0
+        super.init()
     }
 
     func replacementAppleProRAWCompressionSettings(
@@ -470,7 +481,7 @@ private nonisolated final class BarebonesRAWCustomizer: NSObject, AVCapturePhoto
         maximumBitDepth: Int
     ) -> [String: Any] {
         var settings = defaultSettings
-        settings[AVVideoQualityKey] = 1.0 // lossless
+        settings[AVVideoQualityKey] = qualityValue
         settings[AVVideoAppleProRAWBitDepthKey] = maximumBitDepth
         return settings
     }
