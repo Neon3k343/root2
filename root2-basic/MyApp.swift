@@ -5,7 +5,7 @@ import SwiftUI
     
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(aspectRatio: ._root2)
                 .tint(appTint)
         }
     }

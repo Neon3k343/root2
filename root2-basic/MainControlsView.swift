@@ -12,11 +12,9 @@ import Combine
 struct MainControlsView: View {
 
     @EnvironmentObject var camera: CameraManager
-    
-    @State private var photoResolution: PhotoResolution = .max
-    
     @State private var orientation = DeviceOrientationObserver()
-    @State private var is48mp: Bool = false
+    
+    @Binding var aspectRatio: AspectRatio
 
     var body: some View {
         VStack{
@@ -42,11 +40,11 @@ struct MainControlsView: View {
             HStack{
                 Spacer()
                 
-                //resolution switcher
+                // resolution switcher — cycles the selected lens's real tiers
                 Button {
-                    photoResolution = photoResolution.next
+                    camera.cycleResolution()
                 } label: {
-                    Text("\(photoResolution.megapixel!)MP")
+                    Text("\(camera.selectedResolutionMP)MP")
                         .monospaced()
                         .bold()
                 }
@@ -73,7 +71,7 @@ struct MainControlsView: View {
                 Button {
                     camera.photoQuality = camera.photoQuality.next
                 } label: {
-                    Text((camera.photoQuality.value)!, format: .number.rounded(increment: 0.05))
+                    Text(camera.photoQuality.name)
                         .monospaced()
                         .bold()
                 }
@@ -83,6 +81,19 @@ struct MainControlsView: View {
                 
                 Spacer()
             }
+            
+            
+            Picker("Format", selection: $aspectRatio) {
+                ForEach(AspectRatio.allCases) { aspectFormat in
+                    withAnimation(.easeInOut) {
+                        Text(aspectFormat.name)
+                            .bold()
+                            .monospaced()
+                    }
+                }
+            }
+            .foregroundColor(.accent)
+            .pickerStyle(.menu)
         }
     }
 
@@ -128,6 +139,6 @@ class DeviceOrientationObserver {
 }
 
 #Preview {
-    MainControlsView()
+    MainControlsView(aspectRatio: .constant(._root2))
         .environmentObject(CameraManager())
 }

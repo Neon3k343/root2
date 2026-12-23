@@ -5,13 +5,14 @@ struct ContentView: View {
 
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.scenePhase) private var scenePhase
-    @StateObject private var camera = CameraManager()
+    @StateObject var camera = CameraManager()
+    @State var aspectRatio: AspectRatio
 
     var body: some View {
         VStack {
-            ViewfinderView()
+            ViewfinderView(aspectRatio: aspectRatio)
 
-            MainControlsView()
+            MainControlsView(aspectRatio: $aspectRatio)
 
             Spacer()
         }
@@ -102,13 +103,22 @@ enum PhotoQuality {
     case high
     case mid
     case low
+    
+    var name: String {
+        switch self {
+        case .lossless: return "Lossless"
+        case .high: return "High"
+        case .mid: return "Med"
+        case .low: return "Low"
+        }
+    }
 
     var value: Double {
         switch self {
         case .lossless: return 1.0
-        case .high: return 0.85
-        case .mid: return 0.7
-        case .low: return 0.5
+        case .high: return 0.999
+        case .mid: return 0.99
+        case .low: return 0.90
         }
     }
 
@@ -122,25 +132,47 @@ enum PhotoQuality {
     }
 }
 
-enum PhotoResolution {
-    case max
-    case mid
-    case min
-
-    var megapixel: Int {
+enum AspectRatio: CaseIterable, Identifiable {
+    case _9x16
+    case _3x4
+    case _2x3
+    case _1x2
+    case _root2
+    
+    var id: Self { self }
+    
+    var value: Double {
         switch self {
-        case .max: return 48
-        case .mid: return 24
-        case .min: return 12
+        case ._9x16: return 9.0 / 16.0
+        case ._3x4: return 3.0 / 4.0
+        case ._2x3: return 2.0 / 3.0
+        case ._1x2: return 1.0 / 2.0
+        case ._root2: return 1.0 / sqrt(2.0)
         }
     }
-
-    var next: PhotoResolution {
+    
+    var name: String {
         switch self {
-        case .max: return .mid
-        case .mid: return .min
-        case .min: return .max
+        case ._9x16: return "9:16"
+        case ._3x4: return "3:4"
+        case ._2x3: return "2:3"
+        case ._1x2: return "1:2"
+        case ._root2: return "1:√2"
         }
+    }
+    
+    var next: AspectRatio {
+        switch self {
+        case ._9x16: return ._3x4
+        case ._3x4: return ._2x3
+        case ._2x3: return ._1x2
+        case ._1x2: return ._root2
+        case ._root2: return ._9x16
+        }
+    }
+    
+    static var allCases: [AspectRatio] {
+        [._9x16, ._3x4, ._2x3, ._1x2, ._root2]
     }
 }
 
@@ -173,5 +205,5 @@ struct ShrinkingButtonStyle: ButtonStyle {
 
 
 #Preview {
-    ContentView()
+    ContentView(aspectRatio: ._root2)
 }

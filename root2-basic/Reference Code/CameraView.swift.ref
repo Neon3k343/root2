@@ -1,0 +1,51 @@
+//
+//  CameraView.swift
+//  root2-basic
+//
+//  Created by Hubert  Greszta on 23/12/2026.
+//
+
+
+struct CameraView: View {
+    @StateObject private var cameraManager = CameraManager()
+    @State private var focusLocation: CGPoint?
+    @State private var showFocusIndicator = false
+
+    var body: some View {
+        ZStack {
+            CameraPreview(cameraManager: cameraManager)
+                .ignoresSafeArea()
+                .gesture(
+                    SpatialTapGesture()
+                        .onEnded { value in
+                            let location = value.location
+                            cameraManager.focus(at: location)
+                            triggerFocusAnimation(at: location)
+                        }
+                )
+
+            // Focus indicator box
+            if showFocusIndicator, let location = focusLocation {
+                RoundedRectangle(cornerRadius: 4)
+                    .stroke(Color.yellow, lineWidth: 2)
+                    .frame(width: 75, height: 75)
+                    .position(location)
+                    .transition(.scale(scale: 1.3).combined(with: .opacity))
+            }
+        }
+    }
+
+    private func triggerFocusAnimation(at point: CGPoint) {
+        focusLocation = point
+        withAnimation(.easeOut(duration: 0.2)) {
+            showFocusIndicator = true
+        }
+
+        // Fade out indicator after 1.2 seconds
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            withAnimation(.easeIn(duration: 0.2)) {
+                showFocusIndicator = false
+            }
+        }
+    }
+}

@@ -43,6 +43,10 @@ final class CameraManager: NSObject, ObservableObject {
     @Published private(set) var isProcessing = false
     /// The DNG compression quality for captures — lossless by default.
     @Published var photoQuality = PhotoQuality.lossless
+    /// The photo resolutions the selected lens reports, largest first.
+    @Published private(set) var resolutionTiers: [CMVideoDimensions] = []
+    /// Index into `resolutionTiers` for the next capture — 0 is the largest.
+    @Published var selectedResolutionIndex = 0
 
     private let photoOutput = AVCapturePhotoOutput()
     /// Cached inputs so switching lenses doesn't pay device-input setup cost.
@@ -159,6 +163,7 @@ final class CameraManager: NSObject, ObservableObject {
         // again now, before the session starts — the output-level maximum caps
         // every capture.
         applyMaxPhotoDimensions(for: lenses[defaultLensIndex].device)
+        updateResolutionTiers(for: lenses[defaultLensIndex].device)
         disableDeviceProcessing(on: lenses[defaultLensIndex].device)
         logLensCapabilities()
 
@@ -248,12 +253,43 @@ final class CameraManager: NSObject, ObservableObject {
             enableProRAWIfSupported()
             // Re-request the new sensor's maximum resolution after the swap.
             applyMaxPhotoDimensions(for: option.device)
+            updateResolutionTiers(for: option.device)
             guard switched else { return }
         }
 
         disableDeviceProcessing(on: option.device)
         applyZoom(option.zoomFactor, to: option.device)
         selectedLensIndex = index
+    }
+    // MARK: Focusing
+    private var videoDevice: AVCaptureDevice?
+    // Keep a reference to your preview layer to convert coordinates accurately
+    var previewLayer: AVCaptureVideoPreviewLayer?
+
+    func focus(at point: CGPoint) {
+        guard let device = videoDevice,
+              let previewLayer = previewLayer else { return }
+        
+        // Convert UI point to normalized camera sensor point (0,0 top-left to 1,1 bottom-right)
+        let focusPoint = previewLayer.captureDevicePointConverted(fromLayerPoint: point)
+        
+        do {
+            try device.lockForConfiguration()
+            
+            if device.isFocusPointOfInterestSupported && device.isFocusModeSupported(.autoFocus) {
+                device.focusPointOfInterest = focusPoint
+                device.focusMode = .autoFocus
+            }
+            
+            if device.isExposurePointOfInterestSupported && device.isExposureModeSupported(.autoExpose) {
+                device.exposurePointOfInterest = focusPoint
+                device.exposureMode = .autoExpose
+            }
+            
+            device.unlockForConfiguration()
+        } catch {
+            print("Failed to lock device for focus configuration: \(error)")
+        }
     }
 
     /// The device currently feeding the session, if any.
@@ -276,14 +312,43 @@ final class CameraManager: NSObject, ObservableObject {
             .max { ($0.width * $0.height) < ($1.width * $1.height) }
     }
 
-    /// Prints what each lens reports, to diagnose resolution on-device.
+    /// The device's supported photo resolutions, largest first, minus the
+    /// sizes Apple ProRAW cannot service. The SDK singles out 24MP
+    /// (5712×4284) as a processed-image size — requesting it with a RAW pixel
+    /// format silently downgrades, so the tier list omits it.
+    private static func sortedTiers(for device: AVCaptureDevice) -> [CMVideoDimensions] {
+        device.activeFormat.supportedMaxPhotoDimensions
+            .filter { !($0.width == 5712 && $0.height == 4284) }
+            .sorted { pixels($0) > pixels($1) }
+    }
+
+    /// A resolution's pixel count.
+    private static func pixels(_ dimensions: CMVideoDimensions) -> Int {
+        Int(dimensions.width) * Int(dimensions.height)
+    }
+
+    /// Refreshes the resolution tiers for the UI and clamps the selection.
+    private func updateResolutionTiers(for device: AVCaptureDevice) {
+        resolutionTiers = CameraManager.sortedTiers(for: device)
+        if selectedResolutionIndex >= resolutionTiers.count {
+            selectedResolutionIndex = 0
+        }
+    }
+
+    /// Prints what each lens can do, to diagnose resolution on-device. The
+    /// active format may lag until a lens is first activated as the session
+    /// input, so report the largest dimensions any of the lens's formats
+    /// offers — its true capability.
     private func logLensCapabilities() {
         for option in lenses {
-            let dimensions = option.device.activeFormat.supportedMaxPhotoDimensions
-                .map { "\(Int($0.width))x\(Int($0.height))" }
-                .joined(separator: ", ")
+            let largest = option.device.formats
+                .flatMap { $0.supportedMaxPhotoDimensions }
+                .max { CameraManager.pixels($0) < CameraManager.pixels($1) }
+            let label = largest.map {
+                "\($0.width)x\($0.height)/\($0.width * $0.height / 1_000_000)MP"
+            } ?? "none"
             print("[root2] \(option.focalLength)mm \(option.device.deviceType.rawValue): "
-                + "maxPhotoDimensions=[\(dimensions)] "
+                + "maxPhoto=\(label) "
                 + "proRAW supported=\(photoOutput.isAppleProRAWSupported) enabled=\(photoOutput.isAppleProRAWEnabled)")
         }
         print("[root2] output max=\(photoOutput.maxPhotoDimensions.width)x\(photoOutput.maxPhotoDimensions.height) "
@@ -335,7 +400,27 @@ final class CameraManager: NSObject, ObservableObject {
 
     var isReady: Bool { session != nil && !isProcessing }
 
-    /// Captures a ProRAW photo at the sensor's maximum resolution and saves
+    /// Cycles to the next resolution tier of the selected lens.
+    func cycleResolution() {
+        guard !resolutionTiers.isEmpty else { return }
+        selectedResolutionIndex = (selectedResolutionIndex + 1) % resolutionTiers.count
+    }
+
+    /// The resolution the next capture will request for the selected lens.
+    var selectedResolution: CMVideoDimensions? {
+        guard lenses.indices.contains(selectedLensIndex) else { return nil }
+        let tiers = CameraManager.sortedTiers(for: lenses[selectedLensIndex].device)
+        guard !tiers.isEmpty else { return nil }
+        return tiers[min(selectedResolutionIndex, tiers.count - 1)]
+    }
+
+    /// Megapixels of the selected resolution — the resolution button's label.
+    var selectedResolutionMP: Int {
+        guard let dimensions = selectedResolution else { return 0 }
+        return CameraManager.pixels(dimensions) / 1_000_000
+    }
+
+    /// Captures a ProRAW photo at the selected resolution and saves
     /// it as a DNG to the photo library.
     func capturePhoto() {
         guard isReady, lenses.indices.contains(selectedLensIndex) else { return }
@@ -356,16 +441,19 @@ final class CameraManager: NSObject, ObservableObject {
         didSave = false
         statusMessage = nil
 
-        // The output-level maximum caps every capture — make sure it matches
-        // the current sensor's maximum before requesting the capture.
-        let requested = CameraManager.largestPhotoDimensions(for: option.device)
-        if let requested, session != nil,
-           photoOutput.maxPhotoDimensions.width != requested.width
-            || photoOutput.maxPhotoDimensions.height != requested.height {
+        // The output-level maximum caps every capture — keep it at the sensor's
+        // ceiling so switching resolution tiers never reconfigures the session.
+        let ceiling = CameraManager.largestPhotoDimensions(for: option.device)
+        if let ceiling, session != nil,
+           photoOutput.maxPhotoDimensions.width != ceiling.width
+            || photoOutput.maxPhotoDimensions.height != ceiling.height {
             session!.beginConfiguration()
-            photoOutput.maxPhotoDimensions = requested
+            photoOutput.maxPhotoDimensions = ceiling
             session!.commitConfiguration()
         }
+
+        // The selected tier for this capture.
+        let requested = selectedResolution ?? ceiling
 
         // Pulse the viewfinder like a pressed button.
         isCapturing = true
@@ -378,7 +466,7 @@ final class CameraManager: NSObject, ObservableObject {
         // Quality prioritization unlocks the sensor's full-resolution readout.
         settings.photoQualityPrioritization = .quality
         settings.flashMode = .off
-        // Ask for the sensor's maximum resolution for this capture.
+        // Ask for the selected resolution tier for this capture.
         if let dimensions = requested {
             settings.maxPhotoDimensions = dimensions
         }
@@ -471,7 +559,7 @@ private nonisolated final class BarebonesRAWCustomizer: NSObject, AVCapturePhoto
     private let qualityValue: Double
 
     init(quality: PhotoQuality) {
-        self.qualityValue = quality.value ?? 1.0
+        self.qualityValue = quality.value
         super.init()
     }
 

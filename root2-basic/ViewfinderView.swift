@@ -44,14 +44,17 @@ struct ViewfinderView: View {
 
     @EnvironmentObject var camera: CameraManager
 
+    let aspectRatio: AspectRatio
+
     var body: some View {
-        //the preview of the camera, viewfinder, 1:sqrt(2) aspect ratio
+        // The preview of the camera, viewfinder, matching the selected aspect ratio
         Group {
             if let session = camera.session, camera.isAuthorized, !camera.lenses.isEmpty {
                 CameraPreview(session: session)
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             } else {
                 Rectangle()
+                    .fill(Color.white.opacity(0.1))
                     .overlay {
                         if !camera.isAuthorized {
                             Text("Camera access is needed.\nEnable it in Settings.")
@@ -66,7 +69,7 @@ struct ViewfinderView: View {
                     }
             }
         }
-        .aspectRatio(1/sqrt(2), contentMode: .fit)
+        .aspectRatio(aspectRatio.value, contentMode: .fit)
         // Shrink-and-dim pulse when a photo is taken, like .shrinking.
         .scaleEffect(camera.isCapturing ? 0.9 : 1)
         .opacity(camera.isCapturing ? 0.7 : 1)
@@ -75,6 +78,6 @@ struct ViewfinderView: View {
 }
 
 #Preview {
-    ViewfinderView()
+    ViewfinderView(aspectRatio: ._root2)
         .environmentObject(CameraManager())
 }

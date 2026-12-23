@@ -1,0 +1,43 @@
+//
+//  CameraManager.swift
+//  root2-basic
+//
+//  Created by Hubert  Greszta on 23/12/2026.
+//
+
+
+import AVFoundation
+import SwiftUI
+
+class CameraManager: NSObject, ObservableObject {
+    let session = AVCaptureSession()
+    private var videoDevice: AVCaptureDevice?
+    // Keep a reference to your preview layer to convert coordinates accurately
+    var previewLayer: AVCaptureVideoPreviewLayer?
+
+    func focus(at point: CGPoint) {
+        guard let device = videoDevice,
+              let previewLayer = previewLayer else { return }
+
+        // Convert UI point to normalized camera sensor point (0,0 top-left to 1,1 bottom-right)
+        let focusPoint = previewLayer.captureDevicePointConverted(fromLayerPoint: point)
+
+        do {
+            try device.lockForConfiguration()
+
+            if device.isFocusPointOfInterestSupported && device.isFocusModeSupported(.autoFocus) {
+                device.focusPointOfInterest = focusPoint
+                device.focusMode = .autoFocus
+            }
+
+            if device.isExposurePointOfInterestSupported && device.isExposureModeSupported(.autoExpose) {
+                device.exposurePointOfInterest = focusPoint
+                device.exposureMode = .autoExpose
+            }
+
+            device.unlockForConfiguration()
+        } catch {
+            print("Failed to lock device for focus configuration: \(error)")
+        }
+    }
+}
