@@ -9,6 +9,9 @@
 import AVFoundation
 import Photos
 import Combine
+import CoreImage
+import CoreMotion
+import UIKit
 
 /// A selectable lens: a physical device, or a "virtual" lens made by
 /// cropping a physical one to reach a longer 35mm-equivalent focal length.
@@ -42,11 +45,25 @@ final class CameraManager: NSObject, ObservableObject {
     /// the shutter visually disabled.
     @Published private(set) var isProcessing = false
     /// The DNG compression quality for captures — lossless by default.
-    @Published var photoQuality = PhotoQuality.lossless
+    @Published var photoQuality = PhotoQuality.high
     /// The photo resolutions the selected lens reports, largest first.
     @Published private(set) var resolutionTiers: [CMVideoDimensions] = []
     /// Index into `resolutionTiers` for the next capture — 0 is the largest.
     @Published var selectedResolutionIndex = 0
+    /// Captures single-frame Bayer RAW and develops it via `CIRAWFilter`
+    /// with minimal processing when enabled.
+    @Published var isNaturalProcessing = false {
+        didSet {
+            if isNaturalProcessing,
+               lenses.indices.contains(selectedLensIndex),
+               lenses[selectedLensIndex].isVirtual {
+                selectLens(at: defaultLensIndex)
+            }
+        }
+    }
+    /// Optional `.cube` filename (without extension) in the app bundle to apply
+    /// automatically as a 3D LUT during development.
+    @Published var selectedLUTName: String? = "LClassic Neo Gold 200"
 
     private let photoOutput = AVCapturePhotoOutput()
     /// Cached inputs so switching lenses doesn't pay device-input setup cost.
@@ -55,6 +72,24 @@ final class CameraManager: NSObject, ObservableObject {
     /// a background queue, so it is built on the main actor when the shutter
     /// fires and consumed there.
     nonisolated(unsafe) private var pendingRAWCustomizer: BarebonesRAWCustomizer?
+    nonisolated(unsafe) private var pendingNaturalCapture = false
+    private let motionManager = CMMotionManager()
+    private var filteredAccX: Double = 0
+    private var filteredAccY: Double = -1
+    @Published private(set) var physicalRotationAngle: CGFloat = 90
+    /// UI rotation (degrees) to keep the horizon level aligned with the physical device orientation.
+    var levelBaseRotation: Double {
+        switch physicalRotationAngle {
+        case 0: return 90
+        case 180: return -90
+        case 270: return 180
+        default: return 0
+        }
+    }
+    /// Signed tilt offset from the nearest 90° horizon, in degrees.
+    @Published private(set) var levelAngleDegrees: Double = 0
+    /// True when within 1° of level (releases past 1.2° to avoid flickering).
+    @Published private(set) var isLevelSnapped = false
 
     // MARK: - Camera permission
 
@@ -78,14 +113,46 @@ final class CameraManager: NSObject, ObservableObject {
 
     /// Resumes the preview after the app returns to the foreground.
     func startSession() {
+        startMotionUpdates()
         guard let session, isAuthorized, !session.isRunning else { return }
         Task.detached { session.startRunning() }
     }
 
     /// Releases the camera while the app is inactive or off screen.
     func stopSession() {
+        motionManager.stopAccelerometerUpdates()
         guard let session, session.isRunning else { return }
         Task.detached { session.stopRunning() }
+    }
+
+    private func startMotionUpdates() {
+        guard motionManager.isAccelerometerAvailable, !motionManager.isAccelerometerActive else { return }
+        motionManager.accelerometerUpdateInterval = 0.05
+        motionManager.startAccelerometerUpdates(to: .main) { [weak self] data, _ in
+            guard let self, let acc = data?.acceleration else { return }
+            let alpha = 0.2
+            self.filteredAccX += alpha * (acc.x - self.filteredAccX)
+            self.filteredAccY += alpha * (acc.y - self.filteredAccY)
+            let ax = self.filteredAccX
+            let ay = self.filteredAccY
+
+            if abs(ax) > abs(ay) {
+                self.physicalRotationAngle = ax < 0 ? 0 : 180
+            } else {
+                self.physicalRotationAngle = ay < 0 ? 90 : 270
+            }
+
+            // Angle in degrees relative to the nearest cardinal orientation.
+            let rawAngle = atan2(ax, -ay) * 180.0 / .pi
+            let nearest = (rawAngle / 90.0).rounded() * 90.0
+            let offset = rawAngle - nearest
+            self.levelAngleDegrees = offset
+            if self.isLevelSnapped {
+                if abs(offset) > 2.0 { self.isLevelSnapped = false }
+            } else {
+                if abs(offset) <= 1.5 { self.isLevelSnapped = true }
+            }
+        }
     }
 
     func clearStatusMessage(_ message: String) {
@@ -222,6 +289,7 @@ final class CameraManager: NSObject, ObservableObject {
               index != selectedLensIndex else { return }
 
         let option = lenses[index]
+        guard !(isNaturalProcessing && option.isVirtual) else { return }
 
         // Only reconfigure the session when the sensor itself changes —
         // moving between virtual lenses of the same sensor is instant.
@@ -419,22 +487,34 @@ final class CameraManager: NSObject, ObservableObject {
         return CameraManager.pixels(dimensions) / 1_000_000
     }
 
-    /// Captures a ProRAW photo at the selected resolution and saves
-    /// it as a DNG to the photo library.
-    func capturePhoto() {
+    /// Captures a ProRAW photo at the selected resolution, crops its DNG metadata
+    /// to `aspectRatio`, and saves it to the photo library.
+    func capturePhoto(aspectRatio: AspectRatio = ._root2) {
         guard isReady, lenses.indices.contains(selectedLensIndex) else { return }
 
         let option = lenses[selectedLensIndex]
+        let useNatural = isNaturalProcessing && !option.isVirtual
 
-        // Apple ProRAW is the only format this app shoots. Its rules allow the
-        // digital crop that virtual lenses rely on and carry the sensor's data.
-        let rawType = photoOutput.availableRawPhotoPixelFormatTypes.first {
-            AVCapturePhotoOutput.isAppleProRAWPixelFormat($0)
+        // Step 1: Natural Processing uses single-frame Bayer RAW; standard mode uses Apple ProRAW.
+        let rawType: OSType?
+        if useNatural {
+            rawType = photoOutput.availableRawPhotoPixelFormatTypes.first {
+                AVCapturePhotoOutput.isBayerRAWPixelFormat($0)
+            }
+            guard rawType != nil else {
+                statusMessage = "Bayer RAW is not available on this camera."
+                return
+            }
+        } else {
+            rawType = photoOutput.availableRawPhotoPixelFormatTypes.first {
+                AVCapturePhotoOutput.isAppleProRAWPixelFormat($0)
+            }
+            guard rawType != nil else {
+                statusMessage = "Apple ProRAW is not available on this camera."
+                return
+            }
         }
-        guard let rawType else {
-            statusMessage = "Apple ProRAW is not available on this camera."
-            return
-        }
+        guard let rawType else { return }
 
         isProcessing = true
         didSave = false
@@ -462,25 +542,47 @@ final class CameraManager: NSObject, ObservableObject {
         }
 
         let settings = AVCapturePhotoSettings(rawPixelFormatType: rawType)
-        // Quality prioritization unlocks the sensor's full-resolution readout.
-        settings.photoQualityPrioritization = .quality
+        // Quality prioritization is only supported for Apple ProRAW, not Bayer RAW.
+        if !useNatural {
+            settings.photoQualityPrioritization = .quality
+        }
         settings.flashMode = .off
         // Ask for the selected resolution tier for this capture.
         if let dimensions = requested {
             settings.maxPhotoDimensions = dimensions
         }
-        pendingRAWCustomizer = BarebonesRAWCustomizer(quality: photoQuality)
-        print("[root2] capture: lens=\(option.focalLength)mm virtual=\(option.isVirtual) "
+        pendingNaturalCapture = useNatural
+        pendingRAWCustomizer = BarebonesRAWCustomizer(quality: photoQuality, aspectRatio: aspectRatio)
+        print("[root2] capture: lens=\(option.focalLength)mm virtual=\(option.isVirtual) natural=\(useNatural) "
             + "requested=\(requested.map { "\(Int($0.width))x\(Int($0.height))" } ?? "nil") "
             + "outputMax=\(photoOutput.maxPhotoDimensions.width)x\(photoOutput.maxPhotoDimensions.height) "
             + "rawType=\(rawType) "
-              + "photoQuality=\(photoQuality.value)")
+            + "photoQuality=\(photoQuality.value) "
+            + "aspectRatio=\(aspectRatio.name)")
+        applyCaptureOrientation()
         photoOutput.capturePhoto(with: settings, delegate: self)
+    }
+
+    private func applyCaptureOrientation() {
+        guard let connection = photoOutput.connection(with: .video) else { return }
+        let angle = physicalRotationAngle
+        if #available(iOS 17.0, *) {
+            if connection.isVideoRotationAngleSupported(angle) {
+                connection.videoRotationAngle = angle
+            }
+        } else if connection.isVideoOrientationSupported {
+            switch angle {
+            case 0: connection.videoOrientation = .landscapeRight
+            case 180: connection.videoOrientation = .landscapeLeft
+            case 270: connection.videoOrientation = .portraitUpsideDown
+            default: connection.videoOrientation = .portrait
+            }
+        }
     }
 
     // MARK: - Saving
 
-    private func save(_ data: Data) {
+    private func save(_ data: Data, aspectRatio: AspectRatio, developNatural: Bool = false) {
         Task {
             var status = PHPhotoLibrary.authorizationStatus(for: .addOnly)
             if status == .notDetermined {
@@ -492,10 +594,12 @@ final class CameraManager: NSObject, ObservableObject {
                 return
             }
 
+            var createdID: String?
             let result: Result<Bool, Error> = await withCheckedContinuation { continuation in
                 PHPhotoLibrary.shared().performChanges {
                     let request = PHAssetCreationRequest.forAsset()
                     request.addResource(with: .photo, data: data, options: nil)
+                    createdID = request.placeholderForCreatedAsset?.localIdentifier
                 } completionHandler: { success, error in
                     if let error {
                         continuation.resume(returning: .failure(error))
@@ -505,17 +609,176 @@ final class CameraManager: NSObject, ObservableObject {
                 }
             }
 
-            isProcessing = false
             switch result {
             case .success(true):
+                if let id = createdID {
+                    await applyCropEdit(to: id, sourceData: data, aspectRatio: aspectRatio, developNatural: developNatural)
+                }
+                isProcessing = false
                 didSave = true
             case .success:
+                isProcessing = false
                 didSave = false
                 statusMessage = "Couldn’t save the photo."
             case .failure(let error):
+                isProcessing = false
                 didSave = false
                 statusMessage = error.localizedDescription
             }
+        }
+    }
+
+    private func applyCropEdit(to localIdentifier: String, sourceData: Data, aspectRatio: AspectRatio, developNatural: Bool = false) async {
+        // Modifying an existing asset requires readWrite authorization.
+        var rwStatus = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        if rwStatus == .notDetermined {
+            rwStatus = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+        }
+        guard rwStatus == .authorized || rwStatus == .limited else { return }
+
+        guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [localIdentifier], options: nil).firstObject else {
+            return
+        }
+
+        let input: PHContentEditingInput? = await withCheckedContinuation { continuation in
+            asset.requestContentEditingInput(with: nil) { input, _ in
+                continuation.resume(returning: input)
+            }
+        }
+        guard let input else { return }
+
+        let output = PHContentEditingOutput(contentEditingInput: input)
+        output.adjustmentData = PHAdjustmentData(
+            formatIdentifier: developNatural ? "com.root2-basic.natural-crop" : "com.root2-basic.crop",
+            formatVersion: "1.0",
+            data: Data(aspectRatio.name.utf8)
+        )
+
+        // Step 2: When developing Bayer RAW, use CIRAWFilter with minimal processing
+        // and render in 16-bit half-float (kCIFormatRGBAh) linear space.
+        let image: CIImage?
+        let ciContext: CIContext
+        if developNatural, let rawFilter = CIRAWFilter(imageData: sourceData) {
+            let zeroSettings: [String: Float] = [
+                "inputBoost": 0.0,
+                "inputBoostShadowAmount": 0.0,
+                "inputSharpnessAmount": 0.0,
+                "inputLuminanceNoiseReductionAmount": 0.0
+            ]
+            for (key, value) in zeroSettings where rawFilter.inputKeys.contains(key) {
+                rawFilter.setValue(value, forKey: key)
+            }
+            ciContext = CIContext(options: [.workingFormat: CIFormat.RGBAh])
+            image = rawFilter.outputImage
+        } else {
+            ciContext = CIContext()
+            image = CIImage(data: sourceData, options: [.applyOrientationProperty: true])
+        }
+        guard let image else { return }
+        let extent = image.extent
+        let targetRatio = extent.width > extent.height ? (1.0 / aspectRatio.value) : aspectRatio.value
+        let currentRatio = extent.width / extent.height
+
+        let cropRect: CGRect
+        if currentRatio > targetRatio {
+            let newWidth = (extent.height * targetRatio).rounded(.down)
+            cropRect = CGRect(
+                x: extent.minX + ((extent.width - newWidth) / 2.0).rounded(.down),
+                y: extent.minY,
+                width: newWidth,
+                height: extent.height
+            )
+        } else {
+            let newHeight = (extent.width / targetRatio).rounded(.down)
+            cropRect = CGRect(
+                x: extent.minX,
+                y: extent.minY + ((extent.height - newHeight) / 2.0).rounded(.down),
+                width: extent.width,
+                height: newHeight
+            )
+        }
+
+        let cropped = image.cropped(to: cropRect)
+            .transformed(by: CGAffineTransform(translationX: -cropRect.minX, y: -cropRect.minY))
+        let colorSpace = image.colorSpace ?? CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+
+        // Apply optional 3D LUT (.cube) preset if configured and present in the bundle.
+        let finalImage: CIImage
+        if let lutName = selectedLUTName,
+           let cube = LUTCubeLoader.loadCube(named: lutName),
+           let lutFilter = CIFilter(name: "CIColorCubeWithColorSpace") {
+            lutFilter.setValue(cube.dimension, forKey: "inputCubeDimension")
+            lutFilter.setValue(cube.data, forKey: "inputCubeData")
+            lutFilter.setValue(colorSpace, forKey: "inputColorSpace")
+            lutFilter.setValue(cropped, forKey: kCIInputImageKey)
+            finalImage = lutFilter.outputImage ?? cropped
+        } else {
+            finalImage = cropped
+        }
+
+        do {
+            try ciContext.writeJPEGRepresentation(
+                of: finalImage,
+                to: output.renderedContentURL,
+                colorSpace: colorSpace,
+                options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.95]
+            )
+            try await PHPhotoLibrary.shared().performChanges {
+                let changeRequest = PHAssetChangeRequest(for: asset)
+                changeRequest.contentEditingOutput = output
+            }
+        } catch {
+            print("[root2] crop edit failed: \(error)")
+        }
+    }
+}
+
+// MARK: - 3D LUT Loader
+
+private enum LUTCubeLoader {
+    struct CubeData {
+        let dimension: Int
+        let data: Data
+    }
+
+    static func loadCube(named name: String) -> CubeData? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "cube"),
+              let contents = try? String(contentsOf: url, encoding: .utf8) else {
+            return nil
+        }
+
+        var dimension = 0
+        var values: [Float] = []
+
+        for rawLine in contents.split(whereSeparator: \.isNewline) {
+            let line = rawLine.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") || line.hasPrefix("TITLE") || line.hasPrefix("DOMAIN_") {
+                continue
+            }
+            if line.hasPrefix("LUT_3D_SIZE") {
+                let parts = line.split(whereSeparator: \.isWhitespace)
+                if parts.count == 2, let size = Int(parts[1]) {
+                    dimension = size
+                    values.reserveCapacity(size * size * size * 4)
+                }
+                continue
+            }
+            let parts = line.split(whereSeparator: \.isWhitespace)
+            if parts.count == 3,
+               let r = Float(parts[0]),
+               let g = Float(parts[1]),
+               let b = Float(parts[2]) {
+                values.append(r)
+                values.append(g)
+                values.append(b)
+                values.append(1.0)
+            }
+        }
+
+        let expectedCount = dimension * dimension * dimension * 4
+        guard dimension > 0, values.count == expectedCount else { return nil }
+        return values.withUnsafeBufferPointer { buffer in
+            CubeData(dimension: dimension, data: Data(buffer: buffer))
         }
     }
 }
@@ -532,9 +795,17 @@ extension CameraManager: AVCapturePhotoCaptureDelegate {
             + "raw=\(resolved.rawPhotoDimensions.width)x\(resolved.rawPhotoDimensions.height)")
         // A ProRAW capture flattens to DNG data. Keep the system's small
         // embedded preview; compression follows the chosen quality.
-        let customizer = pendingRAWCustomizer ?? BarebonesRAWCustomizer(quality: .lossless)
+        let useNatural = pendingNaturalCapture
+        pendingNaturalCapture = false
+        let customizer = pendingRAWCustomizer ?? BarebonesRAWCustomizer(quality: .lossless, aspectRatio: ._3x4)
         pendingRAWCustomizer = nil
-        guard error == nil, let data = photo.fileDataRepresentation(with: customizer) else {
+        let rawData: Data?
+        if useNatural {
+            rawData = photo.fileDataRepresentation()
+        } else {
+            rawData = photo.fileDataRepresentation(with: customizer)
+        }
+        guard error == nil, let data = rawData else {
             Task { @MainActor in
                 self.isProcessing = false
                 self.statusMessage = error?.localizedDescription ?? "Couldn’t process the RAW photo."
@@ -542,7 +813,11 @@ extension CameraManager: AVCapturePhotoCaptureDelegate {
             return
         }
         Task { @MainActor in
-            self.save(data)
+            if useNatural {
+                self.save(data, aspectRatio: customizer.aspectRatio, developNatural: true)
+            } else {
+                self.save(data, aspectRatio: customizer.aspectRatio, developNatural: false)
+            }
         }
     }
 }
@@ -556,9 +831,12 @@ private nonisolated final class BarebonesRAWCustomizer: NSObject, AVCapturePhoto
 
     /// 1.0 is lossless; lower values trade fidelity for file size.
     private let qualityValue: Double
+    /// Desired output aspect ratio.
+    let aspectRatio: AspectRatio
 
-    init(quality: PhotoQuality) {
+    init(quality: PhotoQuality, aspectRatio: AspectRatio) {
         self.qualityValue = quality.value
+        self.aspectRatio = aspectRatio
         super.init()
     }
 

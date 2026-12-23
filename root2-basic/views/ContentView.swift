@@ -5,14 +5,17 @@ struct ContentView: View {
 
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.scenePhase) private var scenePhase
+    
     @StateObject var camera = CameraManager()
     @State var aspectRatio: AspectRatio
+    @State var isNatural: Bool = false
+    @State private var selectedGrid: GridType = .thirds
 
     var body: some View {
         VStack {
-            ViewfinderView(aspectRatio: aspectRatio)
+            ViewfinderView(aspectRatio: aspectRatio, selectedGrid: $selectedGrid)
 
-            MainControlsView(aspectRatio: $aspectRatio)
+            MainControlsView(aspectRatio: $aspectRatio, isNatural: $isNatural, selectedGrid: $selectedGrid)
 
             Spacer()
         }
@@ -23,7 +26,7 @@ struct ContentView: View {
         // Fire the shutter from hardware buttons (Camera Control, volume keys,
         // AirPods stem click). Capture on release, matching the Camera app.
         .modifier(HardwareShutter(isEnabled: camera.isReady) {
-            camera.capturePhoto()
+            camera.capturePhoto(aspectRatio: aspectRatio)
         })
         .onDisappear {
             camera.stopSession()
@@ -47,6 +50,7 @@ struct ContentView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
                         .translucent()
+                        .sensoryFeedback(.increase, trigger: camera.didSave)
                         .transition(.opacity)
                         .task {
                             try? await Task.sleep(for: .seconds(2))
@@ -117,8 +121,8 @@ enum PhotoQuality {
         switch self {
         case .lossless: return 1.0
         case .high: return 0.999
-        case .mid: return 0.99
-        case .low: return 0.90
+        case .mid: return 0.993
+        case .low: return 0.991
         }
     }
 

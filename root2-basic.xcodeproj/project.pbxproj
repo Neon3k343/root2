@@ -25,6 +25,7 @@
 		B45285EC30DC436500D576EE /* Exceptions for "root2-basic" folder in "root2-basic" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Info.plist,
 				"Reference Code/CameraManager.swift.ref",
 				"Reference Code/CameraPreview.swift.ref",
 				"Reference Code/CameraView.swift.ref",
@@ -298,10 +299,12 @@
 				DEVELOPMENT_TEAM = 3ANDQJ4D4C;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "root2-basic/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "root2 basic";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
 				INFOPLIST_KEY_NSCameraUsageDescription = "root2 basic uses the camera to take RAW DNG photos.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "root2 basic saves the photos you take to your library.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "root2 basic saves the photos you take to your library.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -343,10 +346,12 @@
 				DEVELOPMENT_TEAM = 3ANDQJ4D4C;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "root2-basic/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "root2 basic";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
 				INFOPLIST_KEY_NSCameraUsageDescription = "root2 basic uses the camera to take RAW DNG photos.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "root2 basic saves the photos you take to your library.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "root2 basic saves the photos you take to your library.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;

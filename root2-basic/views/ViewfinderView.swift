@@ -48,8 +48,9 @@ struct CameraPreview: UIViewRepresentable {
 struct ViewfinderView: View {
 
     @EnvironmentObject var camera: CameraManager
-
     let aspectRatio: AspectRatio
+    
+    @Binding var selectedGrid: GridType
 
     @State private var focusLocation: CGPoint?
     @State private var showFocusIndicator = false
@@ -71,6 +72,12 @@ struct ViewfinderView: View {
                                 triggerFocusAnimation(at: location)
                             }
                     )
+                    .overlay {
+                        CompositionGrid(type: selectedGrid)
+                            .stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+                            .shadow(color: .black.opacity(0.4), radius: 1, x: 0, y: 0)
+                            .allowsHitTesting(false)
+                    }
 
                     if showFocusIndicator, let location = focusLocation {
                         RoundedRectangle(cornerRadius: 4)
@@ -83,6 +90,40 @@ struct ViewfinderView: View {
                                 CrosshairView()
                                     .position(location)
                             }
+                    }
+
+                    // Horizon level indicator — appears within 10°, snaps at 1° (releases at 1.2°).
+                    if abs(camera.levelAngleDegrees) <= 25.0 {
+                        
+                        ZStack{
+                            HStack{
+                                Capsule()
+                                    .fill(camera.isLevelSnapped ? Color.accent : Color.white.opacity(0.6))
+                                    .frame(width: 36, height: 2.5)
+                                    .allowsHitTesting(false)
+                                
+                                Capsule()
+                                    .fill(Color.clear)
+                                    .frame(width: 90, height: 1.5)
+                                    .allowsHitTesting(false)
+                                
+                                Capsule()
+                                    .fill(camera.isLevelSnapped ? Color.accent : Color.white.opacity(0.6))
+                                    .frame(width: 36, height: 2.5)
+                                    .allowsHitTesting(false)
+                            }
+                            
+                            Capsule()
+                                .fill(camera.isLevelSnapped ? Color.accent : Color.white.opacity(0.6))
+                                .sensoryFeedback(.selection, trigger: camera.isLevelSnapped)
+                                .frame(width: camera.isLevelSnapped ? 108: 96, height: camera.isLevelSnapped ? 5 : 2.5)
+                                .rotationEffect(.degrees(camera.isLevelSnapped ? 0 : -camera.levelAngleDegrees))
+                                .animation(.easeOut(duration: 0.08), value: camera.isLevelSnapped)
+                                .transition(.opacity)
+                                .allowsHitTesting(false)
+                        }
+                        .rotationEffect(.degrees(camera.levelBaseRotation))
+                        .animation(.easeInOut(duration: 0.2), value: camera.levelBaseRotation)
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -128,43 +169,9 @@ struct ViewfinderView: View {
     }
 }
 
-struct CrosshairView: View {
-    var lineLength: CGFloat = 12
-    var gap: CGFloat = 25
-    var lineWidth: CGFloat = 2
-    var color: Color = .accent
 
-    var body: some View {
-        Canvas { context, size in
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            var path = Path()
 
-            // Left segment
-            path.move(to: CGPoint(x: center.x - gap - lineLength, y: center.y))
-            path.addLine(to: CGPoint(x: center.x - gap, y: center.y))
 
-            // Right segment
-            path.move(to: CGPoint(x: center.x + gap, y: center.y))
-            path.addLine(to: CGPoint(x: center.x + gap + lineLength, y: center.y))
-
-            // Top segment
-            path.move(to: CGPoint(x: center.x, y: center.y - gap - lineLength))
-            path.addLine(to: CGPoint(x: center.x, y: center.y - gap))
-
-            // Bottom segment
-            path.move(to: CGPoint(x: center.x, y: center.y + gap))
-            path.addLine(to: CGPoint(x: center.x, y: center.y + gap + lineLength))
-
-            context.stroke(
-                path,
-                with: .color(color),
-                style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)
-            )
-        }
-    }
-}
 
 #Preview {
-    ViewfinderView(aspectRatio: ._root2)
-        .environmentObject(CameraManager())
 }
