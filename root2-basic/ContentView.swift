@@ -1,12 +1,99 @@
 import SwiftUI
+import AVKit
 
 struct ContentView: View {
+
+    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var camera = CameraManager()
+
     var body: some View {
-        ViewfinderView()
-        
-        MainControlsView()
-        
-        Spacer()
+        VStack {
+            ViewfinderView()
+
+            MainControlsView()
+
+            Spacer()
+        }
+        .environmentObject(camera)
+        .onAppear {
+            camera.prepare()
+        }
+        // Fire the shutter from hardware buttons (Camera Control, volume keys,
+        // AirPods stem click). Capture on release, matching the Camera app.
+        .modifier(HardwareShutter(isEnabled: camera.isReady) {
+            camera.capturePhoto()
+        })
+        .onDisappear {
+            camera.stopSession()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .active:
+                camera.prepare()
+            case .inactive, .background:
+                camera.stopSession()
+            @unknown default:
+                break
+            }
+        }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 8) {
+                // Brief confirmation after a DNG is saved.
+                if camera.didSave {
+                    Text("Saved to Photos")
+                        .font(.footnote)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .translucent()
+                        .transition(.opacity)
+                        .task {
+                            try? await Task.sleep(for: .seconds(2))
+                            camera.didSave = false
+                        }
+                }
+
+                if let message = camera.statusMessage {
+                    Text(message)
+                        .font(.footnote)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .translucent()
+                        .transition(.opacity)
+                        .task(id: message) {
+                            try? await Task.sleep(for: .seconds(4))
+                            camera.clearStatusMessage(message)
+                        }
+                }
+            }
+            .padding(.bottom, 24)
+        }
+        .animation(.snappy, value: camera.didSave)
+        .animation(.snappy, value: camera.statusMessage)
+        .background(colorScheme == .dark ? Color.black : Color(.displayP3, red: 0.025, green: 0.025, blue: 0.025))
+    }
+}
+
+
+// MARK: - Hardware shutter
+
+/// Routes Camera Control / volume-button presses to the shutter.
+/// `onCameraCaptureEvent` needs iOS 18, so on older systems it is a no-op.
+private struct HardwareShutter: ViewModifier {
+    let isEnabled: Bool
+    let onCapture: () -> Void
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *) {
+            content.onCameraCaptureEvent(isEnabled: isEnabled) { event in
+                if event.phase == .ended {
+                    onCapture()
+                }
+            }
+        } else {
+            content
+        }
     }
 }
 
