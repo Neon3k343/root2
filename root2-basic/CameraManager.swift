@@ -262,12 +262,11 @@ final class CameraManager: NSObject, ObservableObject {
         selectedLensIndex = index
     }
     // MARK: Focusing
-    private var videoDevice: AVCaptureDevice?
-    // Keep a reference to your preview layer to convert coordinates accurately
+    // Keep a reference to the preview layer to convert coordinates accurately
     var previewLayer: AVCaptureVideoPreviewLayer?
 
     func focus(at point: CGPoint) {
-        guard let device = videoDevice,
+        guard let device = currentVideoDevice,
               let previewLayer = previewLayer else { return }
         
         // Convert UI point to normalized camera sensor point (0,0 top-left to 1,1 bottom-right)
