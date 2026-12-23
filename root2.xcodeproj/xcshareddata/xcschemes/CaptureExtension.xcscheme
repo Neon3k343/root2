@@ -17,7 +17,7 @@
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "000000000000000200000020"
                BuildableName = "CaptureExtension.appex"
-               ReferencedContainer = "container:root2-basic.xcodeproj">
+               ReferencedContainer = "container:root2.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
          <BuildActionEntry
@@ -29,8 +29,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "000000000000000100000000"
-               BuildableName = "root2-basic.app"
-               ReferencedContainer = "container:root2-basic.xcodeproj">
+               BuildableName = "root2.app"
+               BlueprintName = "root2"
+               ReferencedContainer = "container:root2.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -60,8 +61,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "000000000000000100000000"
-            BuildableName = "root2-basic.app"
-            ReferencedContainer = "container:root2-basic.xcodeproj">
+            BuildableName = "root2.app"
+            BlueprintName = "root2"
+            ReferencedContainer = "container:root2.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -78,8 +80,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "000000000000000100000000"
-            BuildableName = "root2-basic.app"
-            ReferencedContainer = "container:root2-basic.xcodeproj">
+            BuildableName = "root2.app"
+            BlueprintName = "root2"
+            ReferencedContainer = "container:root2.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>
