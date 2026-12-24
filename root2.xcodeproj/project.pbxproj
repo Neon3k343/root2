@@ -22,7 +22,7 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		B452868830DC90F000D576EE /* Exceptions for "Reference Code" folder in "root2" target */ = {
+		B452868830DC90F000D576EE /* Exceptions for "Reference-Code" folder in "root2" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				CameraManager.swift.ref,
@@ -34,7 +34,7 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
-		B452868930DC90F000D576EE /* Exceptions for "Reference Code" folder in "Compile Sources" phase from "root2" target */ = {
+		B452868930DC90F000D576EE /* Exceptions for "Reference-Code" folder in "Compile Sources" phase from "root2" target */ = {
 			isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet;
 			buildPhase = 000000000000000120000000 /* Sources */;
 			membershipExceptions = (
@@ -51,13 +51,13 @@
 			path = root2;
 			sourceTree = "<group>";
 		};
-		B452868330DC90EF00D576EE /* Reference Code */ = {
+		B452868330DC90EF00D576EE /* Reference-Code */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				B452868830DC90F000D576EE /* Exceptions for "Reference Code" folder in "root2" target */,
-				B452868930DC90F000D576EE /* Exceptions for "Reference Code" folder in "Compile Sources" phase from "root2" target */,
+				B452868830DC90F000D576EE /* Exceptions for "Reference-Code" folder in "root2" target */,
+				B452868930DC90F000D576EE /* Exceptions for "Reference-Code" folder in "Compile Sources" phase from "root2" target */,
 			);
-			path = "Reference Code";
+			path = "Reference-Code";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -76,7 +76,7 @@
 			children = (
 				000000000000000000000010 /* root2 */,
 				000000000000000000000020 /* Products */,
-				B452868330DC90EF00D576EE /* Reference Code */,
+				B452868330DC90EF00D576EE /* Reference-Code */,
 			);
 			sourceTree = "<group>";
 		};
@@ -104,7 +104,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				000000000000000000000010 /* root2 */,
-				B452868330DC90EF00D576EE /* Reference Code */,
+				B452868330DC90EF00D576EE /* Reference-Code */,
 			);
 			name = root2;
 			productName = "root2-basic";
