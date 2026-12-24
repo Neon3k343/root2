@@ -389,6 +389,7 @@
 				INFOPLIST_KEY_CFBundleURLTypes = "{\n    CFBundleURLSchemes =     (\n        root2\n    );\n}";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
 				INFOPLIST_KEY_NSCameraUsageDescription = "root2 uses the camera to take RAW DNG photos.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "root2 uses your location to embed GPS data into the photos you take.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "root2 saves the photos you take to your library.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "root2 saves the photos you take to your library.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -438,6 +439,7 @@
 				INFOPLIST_KEY_CFBundleURLTypes = "{\n    CFBundleURLSchemes =     (\n        root2\n    );\n}";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
 				INFOPLIST_KEY_NSCameraUsageDescription = "root2 uses the camera to take RAW DNG photos.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "root2 uses your location to embed GPS data into the photos you take.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "root2 saves the photos you take to your library.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "root2 saves the photos you take to your library.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;

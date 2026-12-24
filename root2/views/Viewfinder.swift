@@ -93,6 +93,7 @@ struct ViewfinderView: View {
                             .stroke(Color.accent, lineWidth: 2)
                             .frame(width: 75, height: 75)
                             .position(location)
+                            .animation(.easeOut(duration: 0.2), value: location)
                             .transition(.scale(scale: 1.3).combined(with: .opacity))
                             .allowsHitTesting(false)
                             .overlay(){
@@ -162,14 +163,15 @@ struct ViewfinderView: View {
 
     private func triggerFocusAnimation(at point: CGPoint) {
         hideFocusTask?.cancel()
-        focusLocation = point
         withAnimation(.easeOut(duration: 0.2)) {
+            // Update the location even when the indicator is already visible.
+            focusLocation = point
             showFocusIndicator = true
         }
 
-        // Fade out indicator after 1.2 seconds
-        hideFocusTask = Task {
-            try? await Task.sleep(for: .seconds(2.5))
+        // Restart the fade-out countdown for every focus point.
+        hideFocusTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.2))
             guard !Task.isCancelled else { return }
             withAnimation(.easeIn(duration: 0.2)) {
                 showFocusIndicator = false

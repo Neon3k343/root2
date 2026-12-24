@@ -8,6 +8,9 @@
 import SwiftUI
 import AVFoundation
 import Combine
+import Photos
+import UIKit
+import CoreLocation
 
 struct MainControlsView: View {
 
@@ -32,6 +35,7 @@ struct MainControlsView: View {
 
 struct TopBarView: View {
     
+    @EnvironmentObject var camera: CameraManager
     @State private var orientation = DeviceOrientationObserver()
     
     @Binding var aspectRatio: AspectRatio
@@ -66,6 +70,9 @@ struct TopBarView: View {
                 .rotationEffect(orientation.rotationAngle)
                 .animation(.easeInOut(duration: 0.25), value: orientation.rotationAngle)
             }
+            .padding(16)
+            .contentShape(Rectangle())
+            .padding(-16)
             
             Spacer()
             
@@ -87,13 +94,23 @@ struct TopBarView: View {
                     selectedGrid = selectedGrid.next()
                 }
             }
+            .padding(16)
+            .contentShape(Rectangle())
+            .padding(-16)
             .sensoryFeedback(.selection, trigger: selectedGrid)
             .rotationEffect(orientation.rotationAngle)
             .animation(.easeInOut(duration: 0.25), value: orientation.rotationAngle)
+            
+            Button{
+                camera.saveGeoLocation.toggle()
+            } label: {
+                Image(systemName: camera.saveGeoLocation ? "location.fill" : "location")
+                    .foregroundStyle(camera.saveGeoLocation ? Color.accent : .primary)
+            }
+            .padding(16)
+            .contentShape(Rectangle())
+            .padding(-16)
         }
-        .padding(16)
-        .contentShape(Rectangle())
-        .padding(-16)
     }
 }
 
@@ -155,7 +172,7 @@ struct FirstBarView: View{
             
             Spacer()
         }
-        .padding(4)
+//        .padding(4)
     }
     
     private func isSelected(_ index: Int) -> Bool {
@@ -171,10 +188,54 @@ struct SecondBarView: View {
     @Binding var aspectRatio: AspectRatio
     @Binding var isNatural: Bool
     @State private var isLUTSelectorPresent = false
+    @State private var lastPhoto: UIImage?
+    @State private var lastPhotoAsset: PHAsset?
+    @State private var isPhotoViewerPresent = false
     
     
     var body: some View {
         HStack{
+            Spacer()
+            
+            Button{
+                isPhotoViewerPresent.toggle()
+            } label: {
+                Group {
+                    if let lastPhoto {
+                        Image(uiImage: lastPhoto)
+                            .resizable()
+                            .scaledToFill()
+                    } else {
+                        Image(systemName: "photo")
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(Color.white.opacity(0.75))
+                    }
+                }
+                .frame(width: 56, height: 56)
+                .clipShape(Circle())
+                .overlay(camera.didSave ? Circle().stroke(Color.green, lineWidth: 4) : Circle().stroke(Color.white.opacity(0.25), lineWidth: 1)
+                )
+                .padding(4)
+                .translucent()
+            }
+            .buttonStyle(.shrinking)
+            .task(id: camera.didSave) { await loadLastPhoto() }
+            
+            Spacer()
+            
+            // Shutter button
+            Button {
+                camera.capturePhoto(aspectRatio: aspectRatio)
+            } label: {
+                Capsule()
+                    .fill(.tint)
+                    .frame(width: 140, height: 68)
+            }
+            .buttonStyle(.shrinking)
+            .padding(8)
+            .translucent()
+            .disabled(!camera.isReady)
+            
             Spacer()
             
             VStack{
@@ -238,25 +299,6 @@ struct SecondBarView: View {
             .onAppear {
                 camera.isNaturalProcessing = isNatural
             }
-            Spacer()
-            
-            // Shutter button
-            Button {
-                camera.capturePhoto(aspectRatio: aspectRatio)
-            } label: {
-                Capsule()
-                    .fill(.tint)
-                    .frame(width: 140, height: 68)
-            }
-            .buttonStyle(.shrinking)
-            .padding(8)
-            .translucent()
-            .disabled(!camera.isReady)
-            
-            Spacer()
-            
-            
-            // ACTUAL Natural Processing toggle button
             
             Spacer()
         }
@@ -267,6 +309,41 @@ struct SecondBarView: View {
         }
         .sensoryFeedback(.impact(flexibility: .soft), trigger: isLUTSelectorPresent) { oldValue, newValue in
             return newValue == true
+        }
+        .fullScreenCover(isPresented: $isPhotoViewerPresent) {
+            PhotoViewerView(lastPhoto: lastPhoto, asset: lastPhotoAsset)
+        }
+    }
+
+    @MainActor
+    private func loadLastPhoto() async {
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        guard status == .authorized || status == .limited else { return }
+
+        let options = PHFetchOptions()
+        options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+        options.fetchLimit = 1
+        guard let asset = PHAsset.fetchAssets(with: .image, options: options).firstObject else {
+            lastPhoto = nil
+            lastPhotoAsset = nil
+            return
+        }
+        lastPhotoAsset = asset
+
+        let requestOptions = PHImageRequestOptions()
+        requestOptions.deliveryMode = .highQualityFormat
+        requestOptions.resizeMode = .fast
+        // Request a large-enough thumbnail so the same image works both in the
+        // small button and full-screen in the photo viewer.
+        lastPhoto = await withCheckedContinuation { continuation in
+            PHImageManager.default().requestImage(
+                for: asset,
+                targetSize: CGSize(width: 1290, height: 1290),
+                contentMode: .aspectFit,
+                options: requestOptions
+            ) { image, _ in
+                continuation.resume(returning: image)
+            }
         }
     }
 }
@@ -381,6 +458,145 @@ struct LUTSelectorView: View{
         refreshLUTs()
     }
     
+}
+
+struct PhotoViewerView: View {
+    
+    @Environment(\.dismiss) private var dismiss
+
+    /// The most recently captured photo, handed over by SecondBarView.
+    let lastPhoto: UIImage?
+    let asset: PHAsset?
+
+    @State private var placeName: String = ""
+
+    private var formattedDate: String {
+        guard let date = asset?.creationDate else { return "" }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "dd MMM yyyy HH:mm"
+        return formatter.string(from: date)
+    }
+
+    var size: CGFloat = 48
+    var opticalOffset: CGSize = .zero
+    
+    var body: some View {
+        VStack {
+            HStack {
+                
+                Button(){
+                    dismiss()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: size * 0.45))
+                        .foregroundColor(.primary)
+                }
+                .frame(width: size, height: size)
+                .translucent()
+                .padding(.horizontal, 16)
+                
+                Spacer()
+                
+                VStack{
+                    Text(placeName.isEmpty ? "Unknown Location" : placeName)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                    if !formattedDate.isEmpty {
+                        Text(formattedDate)
+                            .font(.caption)
+                            .foregroundStyle(Color.secondary)
+                    }
+                }
+                .frame(width: 192, height: size-4)
+                .translucent()
+                .task(id: asset?.localIdentifier) {
+                    await loadPlaceName()
+                }
+                
+                Spacer()
+                
+                Button(){
+                    
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: size * 0.45))
+                        .foregroundColor(.primary)
+                }
+                .frame(width: size, height: size)
+                .translucent()
+                .padding(.horizontal, 16)
+                
+            }
+            
+            Group {
+                if let lastPhoto {
+                    Image(uiImage: lastPhoto)
+                        .resizable()
+                        .scaledToFit()
+                } else {
+                    Image(systemName: "photo")
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(Color.white.opacity(0.75))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+            
+            HStack {
+                
+                Button(){
+                    
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: size * 0.45))
+                        .foregroundColor(.primary)
+                        .offset(y: -(size*0.04))
+                }
+                .frame(width: size, height: size)
+                .translucent()
+                .padding(.horizontal, 16)
+                
+                Spacer()
+                
+                Button{
+                    if let url = URL(string: "photos-redirect://") {
+                        UIApplication.shared.open(url)
+                    }
+                } label: {
+                    Image(systemName: "photo.on.rectangle")
+                        .font(.system(size: size * 0.45))
+                        .foregroundColor(.primary)
+                }
+                .frame(width: size, height: size)
+                .translucent()
+                .padding(.horizontal, 16)
+            }
+        }
+    }
+
+    @MainActor
+    private func loadPlaceName() async {
+        guard let location = asset?.location else {
+            placeName = ""
+            return
+        }
+        let geocoder = CLGeocoder()
+        do {
+            let placemarks = try await geocoder.reverseGeocodeLocation(location)
+            if let placemark = placemarks.first {
+                placeName = placemark.locality
+                    ?? placemark.name
+                    ?? placemark.administrativeArea
+                    ?? placemark.country
+                    ?? ""
+            } else {
+                placeName = ""
+            }
+        } catch {
+            placeName = ""
+        }
+    }
 }
 
 

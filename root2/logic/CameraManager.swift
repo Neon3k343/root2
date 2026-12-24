@@ -10,7 +10,9 @@ import AVFoundation
 import Photos
 import Combine
 import CoreImage
+import CoreLocation
 import CoreMotion
+import ImageIO
 import UIKit
 
 /// A selectable lens: a physical device, or a "virtual" lens made by
@@ -76,6 +78,18 @@ final class CameraManager: NSObject, ObservableObject {
     /// Optional `.cube` filename (without extension) in the app bundle to apply
     /// automatically as a 3D LUT during development.
     @Published var selectedLUTName: String? = "LClassic Neo Gold 200"
+    /// Whether to save geolocation (GPS) data into the metadata of captured photos.
+    @Published var saveGeoLocation = true {
+        didSet {
+            guard saveGeoLocation != oldValue else { return }
+            if saveGeoLocation {
+                startLocationUpdates()
+            } else {
+                locationManager.stopUpdatingLocation()
+                currentLocation = nil
+            }
+        }
+    }
 
     private let photoOutput = AVCapturePhotoOutput()
     private let videoOutput = AVCaptureVideoDataOutput()
@@ -94,6 +108,8 @@ final class CameraManager: NSObject, ObservableObject {
     nonisolated(unsafe) private var pendingRAWCustomizer: BarebonesRAWCustomizer?
     nonisolated(unsafe) private var pendingNaturalCapture = false
     private let motionManager = CMMotionManager()
+    private let locationManager = CLLocationManager()
+    private var currentLocation: CLLocation?
     private var filteredAccX: Double = 0
     private var filteredAccY: Double = -1
     @Published private(set) var physicalRotationAngle: CGFloat = 90
@@ -134,6 +150,7 @@ final class CameraManager: NSObject, ObservableObject {
     /// Resumes the preview after the app returns to the foreground.
     func startSession() {
         startMotionUpdates()
+        startLocationUpdates()
         guard let session, isAuthorized, !session.isRunning else { return }
         Task.detached { session.startRunning() }
     }
@@ -141,8 +158,23 @@ final class CameraManager: NSObject, ObservableObject {
     /// Releases the camera while the app is inactive or off screen.
     func stopSession() {
         motionManager.stopAccelerometerUpdates()
+        locationManager.stopUpdatingLocation()
         guard let session, session.isRunning else { return }
         Task.detached { session.stopRunning() }
+    }
+
+    private func startLocationUpdates() {
+        guard saveGeoLocation else { return }
+        locationManager.delegate = self
+        locationManager.desiredAccuracy = kCLLocationAccuracyBest
+        switch locationManager.authorizationStatus {
+        case .notDetermined:
+            locationManager.requestWhenInUseAuthorization()
+        case .authorizedWhenInUse, .authorizedAlways:
+            locationManager.startUpdatingLocation()
+        default:
+            break
+        }
     }
 
     private func startMotionUpdates() {
@@ -615,7 +647,11 @@ final class CameraManager: NSObject, ObservableObject {
             settings.maxPhotoDimensions = dimensions
         }
         pendingNaturalCapture = useNatural
-        pendingRAWCustomizer = BarebonesRAWCustomizer(quality: photoQuality, aspectRatio: aspectRatio)
+        pendingRAWCustomizer = BarebonesRAWCustomizer(
+            quality: photoQuality,
+            aspectRatio: aspectRatio,
+            location: saveGeoLocation ? currentLocation : nil
+        )
         print("[root2] capture: lens=\(option.focalLength)mm virtual=\(option.isVirtual) natural=\(useNatural) "
             + "requested=\(requested.map { "\(Int($0.width))x\(Int($0.height))" } ?? "nil") "
             + "outputMax=\(photoOutput.maxPhotoDimensions.width)x\(photoOutput.maxPhotoDimensions.height) "
@@ -658,10 +694,14 @@ final class CameraManager: NSObject, ObservableObject {
             }
 
             var createdID: String?
+            let captureLocation = saveGeoLocation ? currentLocation : nil
             let result: Result<Bool, Error> = await withCheckedContinuation { continuation in
                 PHPhotoLibrary.shared().performChanges {
                     let request = PHAssetCreationRequest.forAsset()
                     request.addResource(with: .photo, data: data, options: nil)
+                    if let captureLocation {
+                        request.location = captureLocation
+                    }
                     createdID = request.placeholderForCreatedAsset?.localIdentifier
                 } completionHandler: { success, error in
                     if let error {
@@ -859,6 +899,29 @@ private enum LUTCubeLoader {
     }
 }
 
+// MARK: - CLLocationManagerDelegate
+
+extension CameraManager: CLLocationManagerDelegate {
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        Task { @MainActor in
+            guard self.saveGeoLocation else { return }
+            switch manager.authorizationStatus {
+            case .authorizedWhenInUse, .authorizedAlways:
+                manager.startUpdatingLocation()
+            default:
+                break
+            }
+        }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let latest = locations.last else { return }
+        Task { @MainActor in
+            self.currentLocation = latest
+        }
+    }
+}
+
 // MARK: - AVCapturePhotoCaptureDelegate
 
 extension CameraManager: AVCapturePhotoCaptureDelegate {
@@ -909,11 +972,49 @@ private nonisolated final class BarebonesRAWCustomizer: NSObject, AVCapturePhoto
     private let qualityValue: Double
     /// Desired output aspect ratio.
     let aspectRatio: AspectRatio
+    /// Optional GPS location to embed in the DNG metadata.
+    private let location: CLLocation?
 
-    init(quality: PhotoQuality, aspectRatio: AspectRatio) {
+    init(quality: PhotoQuality, aspectRatio: AspectRatio, location: CLLocation? = nil) {
         self.qualityValue = quality.value
         self.aspectRatio = aspectRatio
+        self.location = location
         super.init()
+    }
+
+    func replacementMetadata(for photo: AVCapturePhoto) -> [String: Any]? {
+        guard let location else { return nil }
+        var metadata = photo.metadata
+        metadata[kCGImagePropertyGPSDictionary as String] = Self.gpsMetadata(for: location)
+        return metadata
+    }
+
+    private static func gpsMetadata(for location: CLLocation) -> [String: Any] {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+
+        formatter.dateFormat = "yyyy:MM:dd"
+        let dateString = formatter.string(from: location.timestamp)
+        formatter.dateFormat = "HH:mm:ss.SS"
+        let timeString = formatter.string(from: location.timestamp)
+
+        var gps: [String: Any] = [
+            kCGImagePropertyGPSLatitude as String: abs(location.coordinate.latitude),
+            kCGImagePropertyGPSLatitudeRef as String: location.coordinate.latitude >= 0 ? "N" : "S",
+            kCGImagePropertyGPSLongitude as String: abs(location.coordinate.longitude),
+            kCGImagePropertyGPSLongitudeRef as String: location.coordinate.longitude >= 0 ? "E" : "W",
+            kCGImagePropertyGPSDateStamp as String: dateString,
+            kCGImagePropertyGPSTimeStamp as String: timeString
+        ]
+        if location.verticalAccuracy >= 0 {
+            gps[kCGImagePropertyGPSAltitude as String] = abs(location.altitude)
+            gps[kCGImagePropertyGPSAltitudeRef as String] = location.altitude >= 0 ? 0 : 1
+        }
+        if location.horizontalAccuracy >= 0 {
+            gps[kCGImagePropertyGPSHPositioningError as String] = location.horizontalAccuracy
+        }
+        return gps
     }
 
     func replacementAppleProRAWCompressionSettings(

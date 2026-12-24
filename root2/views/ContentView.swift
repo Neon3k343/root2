@@ -42,7 +42,6 @@ struct ContentView: View {
                 Spacer()
                 
             }
-            .environmentObject(camera)
             .onAppear {
                 camera.prepare()
             }
@@ -127,6 +126,7 @@ struct ContentView: View {
             }
             .statusBarHidden(true)
         }
+        .environmentObject(camera)
         .preferredColorScheme(.dark)
     }
 }
