@@ -108,24 +108,24 @@ struct ViewfinderView: View {
                             HStack{
                                 Capsule()
                                     .fill(camera.isLevelSnapped ? Color.accent : Color.white.opacity(0.6))
-                                    .frame(width: 36, height: camera.isLevelSnapped ? 2.5 : 1.5)
+                                    .frame(width: 36, height: camera.isLevelSnapped ? 2.0 : 1.5)
                                     .allowsHitTesting(false)
                                 
                                 Capsule()
                                     .fill(Color.clear)
-                                    .frame(width: 90, height: 1.5)
+                                    .frame(width: 172, height: 1.5)
                                     .allowsHitTesting(false)
                                 
                                 Capsule()
                                     .fill(camera.isLevelSnapped ? Color.accent : Color.white.opacity(0.6))
-                                    .frame(width: 36, height: camera.isLevelSnapped ? 2.5 : 1.5)
+                                    .frame(width: 36, height: camera.isLevelSnapped ? 2.0 : 1.5)
                                     .allowsHitTesting(false)
                             }
                             
                             Capsule()
                                 .fill(camera.isLevelSnapped ? Color.accent : Color.white.opacity(0.6))
 //                                .sensoryFeedback(.selection, trigger: camera.isLevelSnapped)
-                                .frame(width: camera.isLevelSnapped ? 108: 96, height: camera.isLevelSnapped ? 2.5 : 1.5)
+                                .frame(width: camera.isLevelSnapped ? 196: 172, height: camera.isLevelSnapped ? 2.0 : 1.5)
                                 .rotationEffect(.degrees(camera.isLevelSnapped ? 0 : -camera.levelAngleDegrees))
                                 .animation(.easeOut(duration: 0.08), value: camera.isLevelSnapped)
                                 .transition(.opacity)

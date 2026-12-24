@@ -168,9 +168,9 @@ final class CameraManager: NSObject, ObservableObject {
             let offset = rawAngle - nearest
             self.levelAngleDegrees = offset
             if self.isLevelSnapped {
-                if abs(offset) > 1.0 { self.isLevelSnapped = false }
+                if abs(offset) > 0.5 { self.isLevelSnapped = false }
             } else {
-                if abs(offset) <= 0.5 { self.isLevelSnapped = true }
+                if abs(offset) <= 0.25 { self.isLevelSnapped = true }
             }
         }
     }
@@ -552,7 +552,7 @@ final class CameraManager: NSObject, ObservableObject {
 
     /// Captures a ProRAW photo at the selected resolution, crops its DNG metadata
     /// to `aspectRatio`, and saves it to the photo library.
-    func capturePhoto(aspectRatio: AspectRatio = ._root2) {
+    func capturePhoto(aspectRatio: AspectRatio = ._2x3) {
         guard isReady, lenses.indices.contains(selectedLensIndex) else { return }
 
         let option = lenses[selectedLensIndex]

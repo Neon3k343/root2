@@ -170,29 +170,74 @@ struct SecondBarView: View {
     
     @Binding var aspectRatio: AspectRatio
     @Binding var isNatural: Bool
-    @State var isLUTSelectorPresent: Bool = false
+    @State private var isLUTSelectorPresent = false
     
     
     var body: some View {
         HStack{
             Spacer()
             
-            Button{
-                isLUTSelectorPresent.toggle()
-            } label: {
-                Text("LUT")
-                    .font(.title3.weight(.bold))
-                    .monospaced()
-                    .foregroundStyle(Color.white.opacity(0.75))
+            VStack{
+                if(isNatural){
+                    Button{
+                        
+                    } label: {
+                        Text("PREVIEW")
+                            .font(.system(size: 10))
+                            .monospaced()
+                            .foregroundStyle(.clear)
+                    }
+                }
+                
+                Button{
+                    withAnimation(.snappy(duration: 0.25)) {
+                        isNatural.toggle()
+                        camera.isNaturalProcessing = isNatural
+                    }
+                } label: {
+                    Text("LUT")
+                        .font(.title2.weight(isNatural ? .bold : .regular))
+                        .monospaced()
+                        .foregroundStyle(Color.white.opacity(0.75))
+                        .overlay(alignment: .leading) {
+                            RoundedRectangle(cornerRadius: 16)
+                                .fill(isNatural ? Color.primary.opacity(0.75) : Color.secondary.opacity(0.75))
+                                .frame(height: 1.5)
+                                .scaleEffect(x: !isNatural ? 1 : 0, anchor: .leading)
+                        }
+                }
+                .simultaneousGesture(
+                    LongPressGesture(minimumDuration: 0.6)
+                        .onEnded { _ in
+                            isLUTSelectorPresent = true
+                        }
+                )
+                .sensoryFeedback(.selection, trigger: isNatural)
+                
+                if(isNatural){
+                    Button{
+                        camera.isNaturalPreview.toggle()
+                    } label: {
+                        Text("PREVIEW")
+                            .font(.system(size: 10))
+                            .monospaced()
+                            .foregroundStyle(camera.isNaturalPreview ? .green : .secondary.opacity(0.75))
+                            .overlay(alignment: .leading) {
+                                RoundedRectangle(cornerRadius: 16)
+                                    .fill(camera.isNaturalPreview ? .green : .secondary.opacity(0.75))
+                                    .frame(height: 1.5)
+                                    .scaleEffect(x: !camera.isNaturalPreview ? 1 : 0, anchor: .leading)
+                            }
+                        
+                    }
+                }
             }
-            .frame(width: 64, height: 36)
+            .frame(width: 48, height: 48)
             .rotationEffect(orientation.rotationAngle)
             .animation(.easeInOut(duration: 0.25), value: orientation.rotationAngle)
             .onAppear {
                 camera.isNaturalProcessing = isNatural
             }
-            .sensoryFeedback(.selection, trigger: isLUTSelectorPresent == true)
-            
             Spacer()
             
             // Shutter button
@@ -212,58 +257,14 @@ struct SecondBarView: View {
             
             
             // ACTUAL Natural Processing toggle button
-            VStack{
-                
-                if(isNatural){
-                    Button{
-                        // FILLER, NOT ACTUAL BUTTON
-                    } label: {
-                        Text("PREVIEW")
-                            .font(.system(size: 10))
-                            .monospaced()
-                    }
-                    .foregroundStyle(Color.clear)
-                }
-                
-                
-                Button{
-                    withAnimation(.snappy(duration: 0.25)){
-                        isNatural.toggle()
-                        camera.isNaturalProcessing = isNatural
-                    }
-                } label: {
-                    Image(systemName: isNatural ? "leaf.fill" : "leaf")
-                        .foregroundColor(isNatural ? .green : .white.opacity(0.75))
-                        .font(.title)
-                }
-                .padding(.vertical, 4)
-                
-                if(isNatural){
-                    Button{
-                        camera.isNaturalPreview.toggle()
-                    } label: {
-                        Text("PREVIEW")
-                            .font(.system(size: 10))
-                            .monospaced()
-                            .foregroundStyle(camera.isNaturalPreview ? .green : .white.opacity(0.75))
-                    }
-                }
-            }
-            .frame(width: 48, height: 48)
-            .rotationEffect(orientation.rotationAngle)
-            .animation(.easeInOut(duration: 0.25), value: orientation.rotationAngle)
-            .onAppear {
-                camera.isNaturalProcessing = isNatural
-            }
             
             Spacer()
         }
-        .sheet(isPresented: $isLUTSelectorPresent){
+        .popover(isPresented: $isLUTSelectorPresent) {
             LUTSelectorView()
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
-        // Triggers haptic feedback only when the sheet opens (isSheetPresented becomes true)
         .sensoryFeedback(.impact(flexibility: .soft), trigger: isLUTSelectorPresent) { oldValue, newValue in
             return newValue == true
         }
@@ -381,6 +382,7 @@ struct LUTSelectorView: View{
     }
     
 }
+
 
 import UniformTypeIdentifiers
 

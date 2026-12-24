@@ -6,12 +6,27 @@
 	objectVersion = 90;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		000000000000000200000041 /* Root2ControlWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 000000000000000000000121 /* Root2ControlWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B47A186E30DD692C00538A81 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 000000000000000000000000 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 000000000000000100000001;
+			remoteInfo = Root2ControlWidget;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXCopyFilesBuildPhase section */
 		000000000000000200000040 /* Embed App Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			dstPath = "";
 			dstSubfolder = PlugIns;
 			files = (
+				000000000000000200000041 /* Root2ControlWidget.appex in Embed App Extensions */,
 			);
 			name = "Embed App Extensions";
 		};
@@ -19,9 +34,17 @@
 
 /* Begin PBXFileReference section */
 		000000000000000000000120 /* root2.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = root2.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000121 /* Root2ControlWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = Root2ControlWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		0000000000000000A0000001 /* Exceptions for "root2" folder in "root2" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Root2ControlWidget/Root2ControlWidget.swift,
+			);
+			target = 000000000000000100000000 /* root2 */;
+		};
 		B452868830DC90F000D576EE /* Exceptions for "Reference-Code" folder in "root2" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -48,7 +71,16 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		000000000000000000000010 /* root2 */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0000000000000000A0000001 /* Exceptions for "root2" folder in "root2" target */,
+			);
 			path = root2;
+			sourceTree = "<group>";
+		};
+		000000000000000000000030 /* Root2ControlWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = Root2ControlWidget;
+			path = root2/Root2ControlWidget;
 			sourceTree = "<group>";
 		};
 		B452868330DC90EF00D576EE /* Reference-Code */ = {
@@ -68,6 +100,11 @@
 			files = (
 			);
 		};
+		000000000000000130000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -77,6 +114,7 @@
 				000000000000000000000010 /* root2 */,
 				000000000000000000000020 /* Products */,
 				B452868330DC90EF00D576EE /* Reference-Code */,
+				000000000000000000000030 /* Root2ControlWidget */,
 			);
 			sourceTree = "<group>";
 		};
@@ -84,6 +122,7 @@
 			isa = PBXGroup;
 			children = (
 				000000000000000000000120 /* root2.app */,
+				000000000000000000000121 /* Root2ControlWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -102,6 +141,9 @@
 			);
 			buildRules = (
 			);
+			dependencies = (
+				000000000000000300000001 /* PBXTargetDependency */,
+			);
 			fileSystemSynchronizedGroups = (
 				000000000000000000000010 /* root2 */,
 				B452868330DC90EF00D576EE /* Reference-Code */,
@@ -110,6 +152,24 @@
 			productName = "root2-basic";
 			productReference = 000000000000000000000120 /* root2.app */;
 			productType = "com.apple.product-type.application";
+		};
+		000000000000000100000001 /* Root2ControlWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 000000000000000110000001 /* Build configuration list for PBXNativeTarget "Root2ControlWidget" */;
+			buildPhases = (
+				000000000000000120000001 /* Sources */,
+				000000000000000130000001 /* Frameworks */,
+				000000000000000140000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				000000000000000000000030 /* Root2ControlWidget */,
+			);
+			name = Root2ControlWidget;
+			productName = Root2ControlWidget;
+			productReference = 000000000000000000000121 /* Root2ControlWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -141,12 +201,18 @@
 			projectRoot = "";
 			targets = (
 				000000000000000100000000 /* root2 */,
+				000000000000000100000001 /* Root2ControlWidget */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		000000000000000140000000 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
+		000000000000000140000001 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
 			);
@@ -159,7 +225,20 @@
 			files = (
 			);
 		};
+		000000000000000120000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		000000000000000300000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 000000000000000100000001 /* Root2ControlWidget */;
+			targetProxy = B47A186E30DD692C00538A81 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		000000000000000011000000 /* Debug configuration for PBXProject "root2" */ = {
@@ -307,6 +386,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = root2;
+				INFOPLIST_KEY_CFBundleURLTypes = "{\n    CFBundleURLSchemes =     (\n        root2\n    );\n}";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
 				INFOPLIST_KEY_NSCameraUsageDescription = "root2 uses the camera to take RAW DNG photos.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "root2 saves the photos you take to your library.";
@@ -355,6 +435,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = root2;
+				INFOPLIST_KEY_CFBundleURLTypes = "{\n    CFBundleURLSchemes =     (\n        root2\n    );\n}";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
 				INFOPLIST_KEY_NSCameraUsageDescription = "root2 uses the camera to take RAW DNG photos.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "root2 saves the photos you take to your library.";
@@ -392,6 +473,46 @@
 			};
 			name = Release;
 		};
+		000000000000000113000000 /* Debug configuration for PBXNativeTarget "Root2ControlWidget" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 3ANDQJ4D4C;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "$(SRCROOT)/Root2ControlWidget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "root2 Control";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hubgre.root2.controlwidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				WRAPPER_EXTENSION = appex;
+			};
+			name = Debug;
+		};
+		000000000000000114000000 /* Release configuration for PBXNativeTarget "Root2ControlWidget" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 3ANDQJ4D4C;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "$(SRCROOT)/Root2ControlWidget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "root2 Control";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hubgre.root2.controlwidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				WRAPPER_EXTENSION = appex;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -408,6 +529,14 @@
 			buildConfigurations = (
 				000000000000000111000000 /* Debug configuration for PBXNativeTarget "root2" */,
 				000000000000000112000000 /* Release configuration for PBXNativeTarget "root2" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		000000000000000110000001 /* Build configuration list for PBXNativeTarget "Root2ControlWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				000000000000000113000000 /* Debug configuration for PBXNativeTarget "Root2ControlWidget" */,
+				000000000000000114000000 /* Release configuration for PBXNativeTarget "Root2ControlWidget" */,
 			);
 			defaultConfigurationName = Release;
 		};
