@@ -54,6 +54,12 @@ final class CameraManager: NSObject, ObservableObject {
     /// with minimal processing when enabled.
     @Published var isNaturalProcessing = false {
         didSet {
+            if !isNaturalProcessing {
+                isNaturalPreview = false
+                livePreviewImage = nil
+                cachedLiveLUTName = nil
+                cachedLiveCube = nil
+            }
             if isNaturalProcessing,
                lenses.indices.contains(selectedLensIndex),
                lenses[selectedLensIndex].isVirtual {
@@ -61,11 +67,25 @@ final class CameraManager: NSObject, ObservableObject {
             }
         }
     }
+    /// Whether the LUT-graded live view is shown over the camera preview.
+    @Published var isNaturalPreview = false {
+        didSet {
+            if !isNaturalPreview { livePreviewImage = nil }
+        }
+    }
     /// Optional `.cube` filename (without extension) in the app bundle to apply
     /// automatically as a 3D LUT during development.
     @Published var selectedLUTName: String? = "LClassic Neo Gold 200"
 
     private let photoOutput = AVCapturePhotoOutput()
+    private let videoOutput = AVCaptureVideoDataOutput()
+    private let livePreviewQueue = DispatchQueue(label: "root2.live-lut-preview", qos: .userInitiated)
+    private var liveVideoDelegate: LiveLUTVideoDelegate?
+    private let liveCIContext = CIContext(options: [.priorityRequestLow: true])
+    private var cachedLiveLUTName: String?
+    private var cachedLiveCube: (dimension: Int, data: Data)?
+    private var lastLiveFrameTime: CFTimeInterval = 0
+    @Published private(set) var livePreviewImage: CGImage?
     /// Cached inputs so switching lenses doesn't pay device-input setup cost.
     private var lensInputs: [ObjectIdentifier: AVCaptureDeviceInput] = [:]
     /// The customizer for the in-flight capture. The delegate callback runs on
@@ -148,9 +168,9 @@ final class CameraManager: NSObject, ObservableObject {
             let offset = rawAngle - nearest
             self.levelAngleDegrees = offset
             if self.isLevelSnapped {
-                if abs(offset) > 2.0 { self.isLevelSnapped = false }
+                if abs(offset) > 1.0 { self.isLevelSnapped = false }
             } else {
-                if abs(offset) <= 1.5 { self.isLevelSnapped = true }
+                if abs(offset) <= 0.5 { self.isLevelSnapped = true }
             }
         }
     }
@@ -220,6 +240,22 @@ final class CameraManager: NSObject, ObservableObject {
             // inside the initial configuration block so the session commits once
             // with ProRAW ready before startRunning().
             enableProRAWIfSupported()
+        }
+        if session.canAddOutput(videoOutput) {
+            videoOutput.alwaysDiscardsLateVideoFrames = true
+            videoOutput.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+            let delegate = LiveLUTVideoDelegate { [weak self] buffer in
+                var copy: CMSampleBuffer?
+                guard CMSampleBufferCreateCopy(allocator: kCFAllocatorDefault, sampleBuffer: buffer,
+                                               sampleBufferOut: &copy) == noErr, let copy else { return }
+                Task { @MainActor in
+                    guard let self, let image = self.processLiveFrame(copy) else { return }
+                    self.livePreviewImage = image
+                }
+            }
+            liveVideoDelegate = delegate
+            videoOutput.setSampleBufferDelegate(delegate, queue: livePreviewQueue)
+            session.addOutput(videoOutput)
         }
 
         session.commitConfiguration()
@@ -464,6 +500,33 @@ final class CameraManager: NSObject, ObservableObject {
     }
 
     // MARK: - Capture
+
+    private func processLiveFrame(_ buffer: CMSampleBuffer) -> CGImage? {
+        let now = CACurrentMediaTime()
+        guard now - lastLiveFrameTime >= (1.0 / 120.0) else { return nil }
+        lastLiveFrameTime = now
+        guard isNaturalProcessing, isNaturalPreview,
+              let pixelBuffer = CMSampleBufferGetImageBuffer(buffer),
+              let lutName = selectedLUTName else { return nil }
+        if cachedLiveLUTName != lutName {
+            cachedLiveLUTName = lutName
+            if let cube = LUTCubeLoader.loadCube(named: lutName) {
+                cachedLiveCube = (dimension: cube.dimension, data: cube.data)
+            } else {
+                cachedLiveCube = nil
+            }
+        }
+        guard let cube = cachedLiveCube,
+              let filter = CIFilter(name: "CIColorCubeWithColorSpace") else { return nil }
+        let image = CIImage(cvPixelBuffer: pixelBuffer)
+        let colorSpace = image.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        filter.setValue(cube.dimension, forKey: "inputCubeDimension")
+        filter.setValue(cube.data, forKey: "inputCubeData")
+        filter.setValue(colorSpace, forKey: "inputColorSpace")
+        filter.setValue(image, forKey: kCIInputImageKey)
+        guard let output = filter.outputImage else { return nil }
+        return liveCIContext.createCGImage(output, from: output.extent)
+    }
 
     var isReady: Bool { session != nil && !isProcessing }
 
@@ -733,6 +796,17 @@ final class CameraManager: NSObject, ObservableObject {
     }
 }
 
+private final class LiveLUTVideoDelegate: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate {
+    private let handler: (CMSampleBuffer) -> Void
+
+    init(handler: @escaping (CMSampleBuffer) -> Void) { self.handler = handler }
+
+    func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
+                       from connection: AVCaptureConnection) {
+        handler(sampleBuffer)
+    }
+}
+
 // MARK: - 3D LUT Loader
 
 private enum LUTCubeLoader {
@@ -742,7 +816,9 @@ private enum LUTCubeLoader {
     }
 
     static func loadCube(named name: String) -> CubeData? {
-        guard let url = Bundle.main.url(forResource: name, withExtension: "cube"),
+        let importedURL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)
+            .first?.appendingPathComponent(name).appendingPathExtension("cube")
+        guard let url = Bundle.main.url(forResource: name, withExtension: "cube") ?? importedURL,
               let contents = try? String(contentsOf: url, encoding: .utf8) else {
             return nil
         }

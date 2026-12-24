@@ -22,26 +22,25 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		B45285EC30DC436500D576EE /* Exceptions for "root2" folder in "root2" target */ = {
+		B452868830DC90F000D576EE /* Exceptions for "Reference Code" folder in "root2" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
-				Info.plist,
-				"Reference Code/CameraManager.swift.ref",
-				"Reference Code/CameraPreview.swift.ref",
-				"Reference Code/CameraView.swift.ref",
+				CameraManager.swift.ref,
+				CameraPreview.swift.ref,
+				CameraView.swift.ref,
 			);
 			target = 000000000000000100000000 /* root2 */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
-		B45285ED30DC436500D576EE /* Exceptions for "root2" folder in "Compile Sources" phase from "root2" target */ = {
+		B452868930DC90F000D576EE /* Exceptions for "Reference Code" folder in "Compile Sources" phase from "root2" target */ = {
 			isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet;
 			buildPhase = 000000000000000120000000 /* Sources */;
 			membershipExceptions = (
-				"Reference Code/CameraManager.swift.ref",
-				"Reference Code/CameraPreview.swift.ref",
-				"Reference Code/CameraView.swift.ref",
+				CameraManager.swift.ref,
+				CameraPreview.swift.ref,
+				CameraView.swift.ref,
 			);
 		};
 /* End PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
@@ -49,11 +48,16 @@
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		000000000000000000000010 /* root2 */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				B45285EC30DC436500D576EE /* Exceptions for "root2" folder in "root2" target */,
-				B45285ED30DC436500D576EE /* Exceptions for "root2" folder in "Compile Sources" phase from "root2" target */,
-			);
 			path = root2;
+			sourceTree = "<group>";
+		};
+		B452868330DC90EF00D576EE /* Reference Code */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				B452868830DC90F000D576EE /* Exceptions for "Reference Code" folder in "root2" target */,
+				B452868930DC90F000D576EE /* Exceptions for "Reference Code" folder in "Compile Sources" phase from "root2" target */,
+			);
+			path = "Reference Code";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -72,6 +76,7 @@
 			children = (
 				000000000000000000000010 /* root2 */,
 				000000000000000000000020 /* Products */,
+				B452868330DC90EF00D576EE /* Reference Code */,
 			);
 			sourceTree = "<group>";
 		};
@@ -99,6 +104,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				000000000000000000000010 /* root2 */,
+				B452868330DC90EF00D576EE /* Reference Code */,
 			);
 			name = root2;
 			productName = "root2-basic";
@@ -293,18 +299,18 @@
 		000000000000000111000000 /* Debug configuration for PBXNativeTarget "root2" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "root2-basic";
+				ASSETCATALOG_COMPILER_APPICON_NAME = root2;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 3ANDQJ4D4C;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "root2-basic/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = root2;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
-				INFOPLIST_KEY_NSCameraUsageDescription = "root2 basic uses the camera to take RAW DNG photos.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "root2 basic saves the photos you take to your library.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "root2 basic saves the photos you take to your library.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "root2 uses the camera to take RAW DNG photos.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "root2 saves the photos you take to your library.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "root2 saves the photos you take to your library.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -323,6 +329,7 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.hubgre.root2;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -340,18 +347,18 @@
 		000000000000000112000000 /* Release configuration for PBXNativeTarget "root2" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "root2-basic";
+				ASSETCATALOG_COMPILER_APPICON_NAME = root2;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 3ANDQJ4D4C;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "root2-basic/Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = root2;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
-				INFOPLIST_KEY_NSCameraUsageDescription = "root2 basic uses the camera to take RAW DNG photos.";
-				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "root2 basic saves the photos you take to your library.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "root2 basic saves the photos you take to your library.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "root2 uses the camera to take RAW DNG photos.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "root2 saves the photos you take to your library.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "root2 saves the photos you take to your library.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -370,6 +377,7 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.hubgre.root2;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

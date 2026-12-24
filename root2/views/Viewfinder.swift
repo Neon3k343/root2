@@ -64,6 +64,15 @@ struct ViewfinderView: View {
                     CameraPreview(session: session) { layer in
                         camera.previewLayer = layer
                     }
+                    .overlay {
+                        if camera.isNaturalPreview, let image = camera.livePreviewImage {
+                            Image(decorative: image, scale: 1, orientation: .right)
+                                .resizable()
+                                .scaledToFill()
+                                .clipped()
+                                .allowsHitTesting(false)
+                        }
+                    }
                     .gesture(
                         SpatialTapGesture()
                             .onEnded { value in
@@ -74,7 +83,7 @@ struct ViewfinderView: View {
                     )
                     .overlay {
                         CompositionGrid(type: selectedGrid)
-                            .stroke(Color.white.opacity(0.85), style: StrokeStyle(lineWidth: 1, lineCap: .round))
+                            .stroke(Color.white.opacity(0.6), style: StrokeStyle(lineWidth: 1, lineCap: .round))
                             .shadow(color: .black.opacity(0.4), radius: 1, x: 0, y: 0)
                             .allowsHitTesting(false)
                     }
@@ -99,7 +108,7 @@ struct ViewfinderView: View {
                             HStack{
                                 Capsule()
                                     .fill(camera.isLevelSnapped ? Color.accent : Color.white.opacity(0.6))
-                                    .frame(width: 36, height: 2.5)
+                                    .frame(width: 36, height: camera.isLevelSnapped ? 2.5 : 1.5)
                                     .allowsHitTesting(false)
                                 
                                 Capsule()
@@ -109,14 +118,14 @@ struct ViewfinderView: View {
                                 
                                 Capsule()
                                     .fill(camera.isLevelSnapped ? Color.accent : Color.white.opacity(0.6))
-                                    .frame(width: 36, height: 2.5)
+                                    .frame(width: 36, height: camera.isLevelSnapped ? 2.5 : 1.5)
                                     .allowsHitTesting(false)
                             }
                             
                             Capsule()
                                 .fill(camera.isLevelSnapped ? Color.accent : Color.white.opacity(0.6))
-                                .sensoryFeedback(.selection, trigger: camera.isLevelSnapped)
-                                .frame(width: camera.isLevelSnapped ? 108: 96, height: camera.isLevelSnapped ? 5 : 2.5)
+//                                .sensoryFeedback(.selection, trigger: camera.isLevelSnapped)
+                                .frame(width: camera.isLevelSnapped ? 108: 96, height: camera.isLevelSnapped ? 2.5 : 1.5)
                                 .rotationEffect(.degrees(camera.isLevelSnapped ? 0 : -camera.levelAngleDegrees))
                                 .animation(.easeOut(duration: 0.08), value: camera.isLevelSnapped)
                                 .transition(.opacity)

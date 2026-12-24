@@ -38,7 +38,7 @@ enum GridType: String, CaseIterable, Identifiable {
         return all[nextIndex]
     }
     
-    static func letterImage(_ char: String, size: CGFloat = 28) -> UIImage {
+    static func letterImage(_ char: String, size: CGFloat = 18) -> UIImage {
         let baseFont = UIFont.systemFont(ofSize: size, weight: .semibold)
         let descriptor = baseFont.fontDescriptor.withDesign(.rounded) ?? baseFont.fontDescriptor
         let font = UIFont(descriptor: descriptor, size: size)
